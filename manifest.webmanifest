@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Flyover",
+  "short_name": "Flyover",
+  "description": "Point your phone at the night sky and find out which satellite that is.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0a0b",
+  "theme_color": "#0c0a0b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

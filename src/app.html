@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Flyover</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Flyover">
+<meta name="theme-color" content="#0c0a0b"><meta name="description" content="Point your phone at the night sky and find out which satellite that is.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--ground:#0c0a0b;--panel:#1a1516;--line:#3a2e2f;--ink:#f6efe9;--soft:#b9aba6;--hot:#ff7352;
+ --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ground);color:var(--ink);font:16px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+video,#sky,#art{position:fixed;inset:0;width:100%;height:100%}video{object-fit:cover;background:#000}#sky{touch-action:none}
+/* start */
+#start{position:fixed;inset:0;z-index:5;background:var(--ground);display:flex;flex-direction:column;justify-content:flex-end;padding:24px calc(24px + var(--r)) calc(28px + var(--b)) calc(24px + var(--l))}
+#start>:not(canvas){position:relative;flex:none;max-width:460px}h1{font-size:52px;line-height:1;margin:0 0 12px;font-weight:700;letter-spacing:-.03em}
+#start p{margin:0 0 22px;color:var(--soft);font-size:17px}
+.go{display:block;width:100%;height:56px;border-radius:28px;background:var(--hot);color:#1d0a05;font-weight:650;font-size:18px}
+#start small{display:block;margin-top:14px;font-size:14px;color:var(--soft);min-height:40px}
+/* hud */
+#top{position:fixed;top:calc(10px + var(--t));left:calc(12px + var(--l));right:calc(12px + var(--r));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}.seg,#dock button{border:1px solid rgba(246,239,233,.14)}
+.seg{display:flex;background:rgba(18,13,14,.93);border-radius:25px;padding:3px}.seg button{height:44px;min-width:60px;white-space:nowrap;padding:0 15px;font-size:15px;color:var(--soft)}
+.seg button{border-radius:22px}.seg button[aria-pressed=true]{background:var(--ink);color:#1a1213;font-weight:600}
+#note{background:rgba(18,13,14,.93);border-radius:14px;padding:8px 14px;font-size:14px;max-width:360px;text-align:center;text-wrap:balance}
+#dock{position:fixed;left:calc(12px + var(--l));right:calc(12px + var(--r));bottom:calc(12px + var(--b));display:flex;gap:8px;max-width:520px;margin:auto}
+#dock button{background:rgba(18,13,14,.93);border-radius:16px;height:58px;font-size:14px}
+#dock .sm{width:62px;flex:none;color:var(--soft)}#dock .sm[aria-pressed=true]{color:var(--hot)}#dock svg{display:block;margin:0 auto 1px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#now{flex:1;min-width:0;text-align:left;padding:0 14px!important}#now b,#now span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#now b{font-size:16px}#now span{color:var(--soft);font-size:13px}
+#alignbar{position:fixed;left:calc(12px + var(--l));right:calc(12px + var(--r));bottom:calc(16px + var(--b));background:var(--panel);border-radius:20px;padding:16px;max-width:480px;margin:auto}
+#alignbar p{margin:0 0 12px;font-size:15px}.row{display:flex;gap:10px}.row button{flex:1;height:46px;border-radius:23px;background:#352a2b}.row .pri{background:var(--hot);color:#1d0a05;font-weight:650}
+/* sheet */
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--panel);border-radius:22px 22px 0 0;max-width:560px;margin:auto;max-height:54%;overflow-y:auto;overscroll-behavior:contain;padding:18px calc(20px + var(--r)) calc(22px + var(--b)) calc(20px + var(--l));-webkit-overflow-scrolling:touch}
+#sheet header{display:flex;gap:12px;align-items:flex-start}#sheet h2{flex:1;margin:0;font-size:24px;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere}
+.x{width:44px;height:44px;margin:-8px -10px 0 0;flex:none;color:var(--soft);font-size:28px;line-height:1}
+.sub{color:var(--soft);font-size:15px;margin:3px 0 0}.what{margin:12px 0 0}.next{margin:14px 0 0;padding:11px 14px;border-radius:12px;background:#38211c;color:#ffc6b5;font-size:15px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:18px 0 0}dt{font-size:13px;color:var(--soft)}dd{margin:0;font-size:17px;font-variant-numeric:tabular-nums}
+#sheet a{color:var(--hot);display:inline-flex;align-items:center;min-height:44px;margin-top:8px}
+#sheet h3{margin:20px 0 4px;font-size:16px}.li{display:flex;width:100%;min-height:56px;align-items:center;gap:12px;text-align:left;border-bottom:1px solid var(--line);padding:8px 0}
+.li>span:first-child{flex:1;min-width:0}.li b,.li i{display:block;font-style:normal}.li i,.li em{font-size:14px;color:var(--soft);font-style:normal}.li em{text-align:right;font-variant-numeric:tabular-nums}
+.f{display:flex;gap:10px;margin:14px 0}.f label{flex:1;font-size:13px;color:var(--soft)}.f input[type=text]{display:block;width:100%;height:46px;margin-top:4px;border-radius:12px;border:1px solid var(--line);background:#0f0c0d;padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+input[type=range]{width:100%;accent-color:var(--hot);height:44px}
+/* held upright: the filter sits just above the dock, in reach of the thumb. It hides while the sheet or align bar is there. */
+@media(orientation:portrait){.seg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--b))}
+ body:has(#sheet:not([hidden]),#alignbar:not([hidden])) .seg{visibility:hidden}}
+/* held sideways: the sheet is a side panel, and the filter and note keep to the sky that is left */
+@media(max-height:480px){h1{font-size:38px}#art{opacity:.6}
+ #sheet{--w:calc(min(46%,400px) + var(--r));left:auto;top:0;width:var(--w);max-width:none;max-height:none;margin:0;border-radius:22px 0 0 22px;padding:18px calc(20px + var(--r)) calc(22px + var(--b)) 20px}
+ body:has(#sheet:not([hidden])) #top{right:calc(min(46%,400px) + var(--r) + 12px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<video id="cam" aria-hidden="true" playsinline muted autoplay hidden></video>
+<canvas id="sky" role="img" aria-label="Sky view with satellite markers. The button at the bottom lists the same satellites."></canvas>
+<div id="hud" hidden>
+ <div id="top"><div class="seg" id="seg" role="group" aria-label="Which satellites to show"><button data-m="eye">By eye</button><button data-m="lit">Sunlit</button><button data-m="all">All</button></div><div id="note" role="status" hidden></div></div>
+ <div id="dock"><button id="now"><b></b><span></span></button>
+  <button class="sm" id="bAlign"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Align</button>
+  <button class="sm" id="bCam" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg>Camera</button></div>
+ <div id="alignbar" role="group" aria-label="Align the overlay" hidden><p>Find the Moon or a bright star you recognize. Drag the overlay sideways until its label sits on the real one.</p><div class="row"><button id="aReset">Reset</button><button id="aDone" class="pri">Done</button></div></div>
+</div>
+<section id="sheet" aria-label="Details" hidden></section>
+<div id="start"><canvas id="art" aria-hidden="true"></canvas><h1>Flyover</h1><p>Point your phone at the night sky and find out which satellite that is.</p><button class="go" id="go">Look up</button><small id="msg" role="status">Your iPhone will ask for motion, location and camera. Nothing leaves your phone.</small></div>
+<script>/*LIB*/</script>
+<script>
+/*DATA*/
+</script>
+<script>
+'use strict';
+{
+const $=i=>document.getElementById(i),R=Math.PI/180,{sin,cos,atan2,asin,acos,sqrt,abs,min,max,floor,round,hypot,log10,PI}=Math;
+const clamp=(x,a,b)=>max(a,min(b,x)),wrap=d=>((d+540)%360+360)%360-180,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const Q=new URLSearchParams(location.search);                       // ?t=ISO&lat=&lon= lets you preview another time or place
+const T0=Q.get('t')?Date.parse(Q.get('t'))-Date.now():0,now=()=>Date.now()+T0;
+const store={get(k){try{return JSON.parse(localStorage.getItem('flyover.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('flyover.'+k,JSON.stringify(v))}catch{}}};
+const OURS='https://raw.githubusercontent.com/ericmuller44/flyover/data/',SRC='https://raw.githubusercontent.com/caelo-works/tle-mirror/main/tle/',CT='https://celestrak.org/NORAD/elements/gp.php?FORMAT=csv&GROUP=';
+const S={sats:[],up:[],mode:store.get('mode')||'eye',sel:null,obs:null,fov:store.get('fov')||68,bias:0,off:null,ori:null,look:{az:200,alt:35},motion:false,align:false,cam:false,sun:-90,meta:null,shown:[],age:null,err:null,loading:true};
+
+/* ---------- orbit data ---------- */
+const ages=ms=>abs(Date.now()-ms)/864e5,FRESH=3;                   // days
+// Only text that passes ok() is used or cached, so an error page or a cut-off download cannot stick.
+async function getText(url,maxAge,ok,gap=0){
+  const key='ts.'+url,ts=store.get(key)||0;let c=null,old=null;
+  try{c=await caches.open('flyover');const r=await c.match(url);if(r){old=await r.text();if(!ok(old)){old=null;await c.delete(url)}}}catch{old=null}
+  if(old&&abs(Date.now()-ts)<maxAge)return old;
+  try{
+    if(gap){if(abs(Date.now()-(store.get('try.'+url)||0))<gap)throw Error('Too soon to ask again');store.set('try.'+url,Date.now())}
+    const r=await fetch(url,{signal:AbortSignal.timeout?.(6e4)});if(!r.ok)throw Error('HTTP '+r.status);
+    const t=await r.text();if(!ok(t))throw Error('Not the expected data');
+    if(c)try{await c.put(url,new Response(t));store.set(key,Date.now())}catch{}
+    return t}
+  catch(e){if(old)return old;throw e}
+}
+// Right columns, enough rows, and a whole last row (a download that was cut off nearly always ends mid-row).
+const looksLike=(cols,least,nl)=>t=>{const L=t.trimEnd().split('\n'),H=L[0].trim().split(',');return cols.every(c=>H.includes(c))&&L.length>least&&L[L.length-1].split(',').length===H.length&&(!nl||t.endsWith('\n'))};
+const GPCOLS=['OBJECT_NAME','OBJECT_ID','EPOCH','MEAN_MOTION','ECCENTRICITY','INCLINATION','RA_OF_ASC_NODE','ARG_OF_PERICENTER','MEAN_ANOMALY','NORAD_CAT_ID','BSTAR'];
+function medianEpoch(t){const L=t.trimEnd().split('\n'),j=L[0].trim().split(',').indexOf('EPOCH'),e=[],k=max(1,L.length>>11);   // a sample of about 2,000 rows is plenty
+  for(let i=1;i<L.length;i+=k){const v=Date.parse(L[i].split(',')[j]+'Z');if(v)e.push(v)}return e.sort((a,b)=>a-b)[e.length>>1]||0}
+const magTable=()=>{const m=new Map();let id=0;for(const p of MAGS.split(',')){const [d,v]=p.split('.');id+=parseInt(d,36);m.set(id,v?(parseInt(v,36)-20)/10:9)}return m};
+// Mean brightness at 1000 km. "flat" ones are published averages (Mallama et al., arXiv:2507.00107), so no phase curve is applied.
+function brightness(n,id,intl,kind,alt,mags){
+  if(id===25544)return[-1,0];if(id===48274)return[.3,0];
+  if(/^STARLINK/.test(n)){const y=(now()-Date.UTC(+intl.slice(0,4),0,1))/315576e5,no=+(n.match(/\d+/)||[0])[0];
+    if(/DTC/.test(n))return[6,1];if(alt<430&&y<1.25)return[5,1];                       // just launched, still climbing
+    return[intl<'2020-055'?5.9:no>=3000&&no<7000?6.3:7.15,1]}                          // V1.0, V1.5, the darkened rest
+  if(/^ONEWEB/.test(n))return[7.05,1];if(/^KUIPER|^AMAZON LEO|^LEO-/.test(n))return[6.8,1];if(/^QIANFAN/.test(n))return[5.2,1];if(/^HULIANWANG/.test(n))return[4.2,1];
+  if(/^(BLUEBIRD|BLUEWALKER|SPACEMOBILE)/.test(n))return[id>67000?4.3:3.8,1];
+  const m=mags.get(id);return[m??(kind==='rb'?4.8:6.5),0];
+}
+async function load(){
+  let best=null,bestEp=0,parts=[];
+  for(const [base,least] of[[OURS,1e4],[SRC,2e4]]){                    // our copy, then the volunteer mirror, judged by the age of the elements themselves
+    try{const t=await getText(base+'catalog.csv',4*36e5,looksLike(GPCOLS,least,true)),e=medianEpoch(t);if(e>bestEp){best=t;bestEp=e}}catch{}
+    if(ages(bestEp)<=FRESH)break}
+  if(ages(bestEp)>FRESH)for(const [g,least] of[['visual',50],['active',5e3]])try{parts.push(await getText(CT+g,4*36e5,looksLike(GPCOLS,least),2*36e5))}catch{break}   // CelesTrak blocks clients that keep asking after an error
+  if(best)parts.push(best);parts.sort((a,b)=>medianEpoch(b)-medianEpoch(a));   // first copy of a satellite wins, so newest goes in front
+  if(!parts.length){S.err='No orbit data. Check your connection, then reopen the app.';S.loading=false;return}
+  const mags=magTable(),seen=new Set(),ep=[],num=['MEAN_MOTION','ECCENTRICITY','INCLINATION','RA_OF_ASC_NODE','ARG_OF_PERICENTER','MEAN_ANOMALY','BSTAR','MEAN_MOTION_DOT','MEAN_MOTION_DDOT','NORAD_CAT_ID','ELEMENT_SET_NO','REV_AT_EPOCH','EPHEMERIS_TYPE'];
+  let t=performance.now();
+  for(const p of parts){const L=p.trim().split(/\r?\n/),H=L[0].split(',');
+    for(let i=1;i<L.length;i++){
+      const c=L[i].split(',');if(c.length!==H.length)continue;const o={};H.forEach((h,j)=>o[h]=c[j]);
+      const n=o.OBJECT_NAME;if(/ DEB\b|DEBRIS|COOLANT/.test(n)||+o.MEAN_MOTION<6.4)continue;   // debris and high orbits are far too faint
+      num.forEach(k=>o[k]=+o[k]);const id=o.NORAD_CAT_ID;if(seen.has(id))continue;seen.add(id);
+      let rec;try{rec=satellite.json2satrec(o)}catch{continue}if(!rec||rec.error)continue;
+      const kind=/R\/B|AKM|PKM/.test(n)?'rb':'pay',alt=(398600.8/(o.MEAN_MOTION*2*PI/86400)**2)**(1/3)-6378;
+      const [std,flat]=brightness(n,id,o.OBJECT_ID,kind,alt,mags);
+      const e=Date.parse(o.EPOCH+'Z');if(!e)continue;ep.push(e);
+      S.sats.push({id,n,intl:o.OBJECT_ID,rec,kind,std,flat,inc:o.INCLINATION,per:1440/o.MEAN_MOTION,el:-90});
+      if(performance.now()-t>12){await new Promise(r=>setTimeout(r));t=performance.now();S.prog=i/L.length}
+    }}
+  ep.sort((a,b)=>a-b);S.age=(now()-ep[ep.length>>1])/864e5;S.loading=false;
+}
+async function loadMeta(){ // names, owners, launch dates: only needed for the info card
+  const need=new Set(S.sats.map(s=>s.id)),m=new Map(),cols=['NORAD_CAT_ID','OPS_STATUS_CODE','OWNER','LAUNCH_DATE','LAUNCH_SITE'];
+  for(const base of[OURS,SRC])try{
+    const L=(await getText(base+'satcat.csv',5*864e5,looksLike(cols,5e3,true))).split(/\r?\n/),H=L[0].split(','),[id,...ix]=cols.map(c=>H.indexOf(c));
+    for(let i=1;i<L.length;i++){const c=L[i].split(','),n=+c[id];if(need.has(n)&&!m.has(n))m.set(n,[,,n,,...ix.map(j=>c[j]||'')])}   // card() reads status, owner, date and site at 4 to 7
+    S.meta=m;if(S.sel)card();if(m.size>=need.size*.9)break}catch{}
+}
+
+/* ---------- astronomy ---------- */
+const RE=6378.137,F=1/298.257;
+function setObs(la,lo,h,src){const a=la*R,o=lo*R,N=RE/sqrt(1-(2*F-F*F)*sin(a)**2),z=h/1000;
+  S.obs={la,lo,h,src,r:[(N+z)*cos(a)*cos(o),(N+z)*cos(a)*sin(o),(N*(1-F)**2+z)*sin(a)],sa:sin(a),ca:cos(a),so:sin(o),co:cos(o)};
+  const x=(clamp(la,-85,84.99)+85)/5,y=((lo+180)%360+360)%360/5,i=floor(x),j=floor(y),g=(p,q)=>DECL[p*72+q%72]/10,u=x-i,v=y-j;
+  const base=g(i,j),d=(p,q)=>base+wrap(g(p,q)-base);S.decl=(1-u)*((1-v)*base+v*d(i,j+1))+u*((1-v)*d(i+1,j)+v*d(i+1,j+1));}
+const enu=(x,y,z,o=S.obs)=>[-o.so*x+o.co*y,-o.sa*o.co*x-o.sa*o.so*y+o.ca*z,o.ca*o.co*x+o.ca*o.so*y+o.sa*z];
+const gmst=t=>satellite.gstime(new Date(t));
+const spin=(p,g)=>{const c=cos(g),s=sin(g);return[c*p[0]+s*p[1],-s*p[0]+c*p[1],p[2]]};   // inertial -> earth-fixed
+const radec=(ra,de)=>[cos(de)*cos(ra),cos(de)*sin(ra),sin(de)];
+// Own Sun formula (Astronomical Almanac): satellite.js 6.0.2's sunPos mixes degrees and radians and lands about 1 degree off.
+function sunVec(t){const n=t/864e5+2440587.5-2451545,g=(357.528+.9856003*n)*R,l=(280.46+.9856474*n+1.915*sin(g)+.02*sin(2*g))*R,e=(23.439-4e-7*n)*R;return[cos(l),cos(e)*sin(l),sin(e)*sin(l)]}
+function moonVec(t){const T=(t/864e5+2440587.5-2451545)/36525,s=x=>sin(x*R),c=x=>cos(x*R);
+  const l=218.32+481267.881*T+6.29*s(135+477198.87*T)-1.27*s(259.3-413335.36*T)+.66*s(235.7+890534.22*T)+.21*s(269.9+954397.74*T)-.19*s(357.5+35999.05*T)-.11*s(186.5+966404.03*T);
+  const b=5.13*s(93.3+483202.02*T)+.28*s(228.2+960400.89*T)-.28*s(318.3+6003.15*T)-.17*s(217.6-407332.21*T);
+  const p=.9508+.0518*c(135+477198.87*T)+.0095*c(259.3-413335.36*T)+.0078*c(235.7+890534.22*T)+.0028*c(269.9+954397.74*T);
+  const e=23.439*R,r=RE/sin(p*R),x=c(b)*c(l),y=cos(e)*c(b)*s(l)-sin(e)*s(b),z=sin(e)*c(b)*s(l)+cos(e)*s(b);return[x*r,y*r,z*r]}
+const PL={Earth:[1.00000261,.01671123,-.00001531,100.46457166,102.93768193,0,.00000562,-.00004392,-.01294668,35999.37244981,.32327364,0],
+ Venus:[.72333566,.00677672,3.39467605,181.9790995,131.60246718,76.67984255,.0000039,-.00004107,-.0007889,58517.81538729,.00268329,-.27769418],
+ Mars:[1.52371034,.0933941,1.84969142,-4.55343205,-23.94362959,49.55953891,.00001847,.00007882,-.00813131,19140.30268499,.44441088,-.29257343],
+ Jupiter:[5.202887,.04838624,1.30439695,34.39644051,14.72847983,100.47390909,-.00011607,-.00013253,-.00183714,3034.74612775,.21252668,.20469106],
+ Saturn:[9.53667594,.05386179,2.48599187,49.95424423,92.59887831,113.66242448,-.0012506,-.00050991,.00193609,1222.49362201,-.41897216,-.28867794]};
+function helio(k,T){const q=PL[k],e=i=>q[i]+q[i+6]*T,a=e(0),ec=e(1),I=e(2)*R,w=(e(4)-e(5))*R,O=e(5)*R,M=wrap(e(3)-e(4))*R;let E=M;for(let i=0;i<8;i++)E-=(E-ec*sin(E)-M)/(1-ec*cos(E));
+  const x=a*(cos(E)-ec),y=a*sqrt(1-ec*ec)*sin(E);
+  return[(cos(w)*cos(O)-sin(w)*sin(O)*cos(I))*x+(-sin(w)*cos(O)-cos(w)*sin(O)*cos(I))*y,(cos(w)*sin(O)+sin(w)*cos(O)*cos(I))*x+(-sin(w)*sin(O)+cos(w)*cos(O)*cos(I))*y,sin(w)*sin(I)*x+cos(w)*sin(I)*y]}
+function precess(v,T){const a=.6406161*T*R,z=.6406161*T*R,th=.556753*T*R; // J2000 -> date
+  const [x,y,w]=[cos(a)*v[0]-sin(a)*v[1],sin(a)*v[0]+cos(a)*v[1],v[2]],X=cos(th)*x-sin(th)*w,W=sin(th)*x+cos(th)*w;return[cos(z)*X-sin(z)*y,sin(z)*X+cos(z)*y,W]}
+let refs=[];
+function doRefs(t){const g=gmst(t),T=(t/864e5+2440587.5-2451545)/36525,out=[],e=23.43928*R;
+  const dir=(v,n,m,k)=>{const u=enu(...spin(v,g));if(u[2]>-.05)out.push({u,n,m,k})};
+  for(const [ra,de,m,n] of STARS)dir(precess(radec(ra*R,de*R),T),n,m,'star');
+  const E=helio('Earth',T);for(const [k,m] of [['Venus',-4],['Mars',.5],['Jupiter',-2.3],['Saturn',.7]]){const p=helio(k,T),x=p[0]-E[0],y=p[1]-E[1],z=p[2]-E[2],d=hypot(x,y,z);
+    dir(precess([x/d,(cos(e)*y-sin(e)*z)/d,(sin(e)*y+cos(e)*z)/d],T),k,m,'planet')}
+  const mv=spin(moonVec(t),g),o=S.obs.r,w=enu(mv[0]-o[0],mv[1]-o[1],mv[2]-o[2]),d=hypot(...w);if(w[2]/d>-.05)out.push({u:w.map(x=>x/d),n:'Moon',m:-12,k:'moon'});
+  const sv=sunVec(t);S.sun=asin(enu(...spin(sv,g))[2])/R;if(S.sun>-2)dir(sv,'Sun',-26,'moon');refs=out}
+
+/* ---------- satellites ---------- */
+// Full state for one satellite: local vector (km), local velocity, sunlight and estimated brightness
+function state(s,t,g,sun,vel){
+  let r;try{r=satellite.propagate(s.rec,new Date(t))}catch{return null}
+  if(!r||!r.position||r.position===true||!isFinite(r.position.x))return null;
+  const P=[r.position.x,r.position.y,r.position.z],e=spin(P,g),o=S.obs.r,q=enu(e[0]-o[0],e[1]-o[1],e[2]-o[2]),d=hypot(...q),el=asin(q[2]/d)/R,out={q,d,el};
+  if(vel){const V=spin([r.velocity.x,r.velocity.y,r.velocity.z],g),w=7.292115e-5;out.v=enu(V[0]+w*e[1],V[1]-w*e[0],V[2]);out.sp=hypot(r.velocity.x,r.velocity.y,r.velocity.z);
+    const lat=atan2(e[2],hypot(e[0],e[1])*(1-F)**2);out.alt=hypot(...P)-RE*(1-F*sin(lat)**2)}
+  const k=P[0]*sun[0]+P[1]*sun[1]+P[2]*sun[2],off=sqrt(max(0,P[0]**2+P[1]**2+P[2]**2-k*k));out.lit=k>0||off>RE-10;
+  if(out.lit&&el>0){let m=s.std+5*log10(d/1000)+.18*(1/max(sin(el*R),.06)-1);
+    if(!s.flat){const os=spin(S.obs.r,-g),c=[os[0]-P[0],os[1]-P[1],os[2]-P[2]],ph=acos(clamp((c[0]*sun[0]+c[1]*sun[1]+c[2]*sun[2])/hypot(...c),-1,1));m-=2.5*log10(max(1e-4,(PI-ph)*cos(ph)+sin(ph)))}
+    out.m=m}else out.m=99;return out}
+let scan=0,scanT=0;const found=new Set();
+function tick(){ // slow sweep of the whole catalog, fast refresh of what is up
+  if(!S.obs||!S.sats.length)return;const t=now(),g=gmst(t),sun=sunVec(t);
+  if(scan||performance.now()-scanT>8000||S.sats.length!==S.scanned){if(!scan)scanT=performance.now();const end=min(S.sats.length,scan+900);
+    for(;scan<end;scan++){const s=S.sats[scan],r=state(s,t,g,sun);if(r&&r.el>-3)found.add(s);else found.delete(s)}
+    if(scan>=S.sats.length){scan=0;S.scanned=S.sats.length;S.ready=!S.loading}}
+}
+let refT=0;
+function refresh(){if(!S.obs)return;const t=now(),g=gmst(t),sun=sunVec(t);if(performance.now()-refT>5000||!refs.length){doRefs(t);refT=performance.now()}
+  const up=[];for(const s of found){const r=state(s,t,g,sun,true);if(!r)continue;Object.assign(s,r,{t0:t});if(r.el>-1)up.push(s)}
+  for(const id of [25544,48274]){const h=up.find(s=>s.id===id);for(const s of up)if(h&&s!==h&&hypot(s.q[0]-h.q[0],s.q[1]-h.q[1],s.q[2]-h.q[2])<6)s.docked=t}
+  S.up=up.filter(s=>s.docked!==t).sort((a,b)=>a.m-b.m);
+  const dark=S.sun<-4;S.lim=clamp(5-(S.sun+12)*.2,3,5);S.eye=S.up.filter(s=>s.m<=S.lim&&s.el>8);S.shown=S.mode==='all'?S.up:S.mode==='lit'?S.up.filter(s=>s.lit):dark?S.eye:S.eye.filter(s=>s.m<-1);
+  if(S.sel&&!S.shown.includes(S.sel)&&S.sel.t0===t)S.shown.push(S.sel);hudText();if(S.sel)live()}
+const posAt=(s,t)=>{const d=(t-s.t0)/1000,q=s.q,v=s.v;return[q[0]+v[0]*d,q[1]+v[1]*d,q[2]+v[2]*d]};
+function track(s){const t=now(),pts=[];let end=null;for(let k=0;k<=1200;k+=10){const T=t+k*1000,r=state(s,T,gmst(T),sunVec(T));if(!r)break;pts.push({u:r.q.map(x=>x/r.d),lit:r.lit,k});
+    if(!end){if(r.el<0)end=['sets',k];else if(!r.lit&&pts[0].lit)end=['fades',k];else if(r.lit&&!pts[0].lit)end=['lights',k];
+      if(end&&k){let a=k-10,b=k;const past=x=>{const X=t+x*1000,q=state(s,X,gmst(X),sunVec(X));return!q||(end[0]==='sets'?q.el<0:q.lit!==pts[0].lit)};for(let i=0;i<5;i++){const c=(a+b)/2;past(c)?b=c:a=c}end[1]=b}}if(r.el<0)break}
+  s.trk=pts;s.end=end;s.trkT=t}
+
+/* ---------- where the phone points ---------- */
+// Rows are the device axes (x right, y top, z out of the screen) in an east/north/up frame whose yaw is arbitrary on iPhone.
+const vec=(a,b,g)=>{const cA=cos(a*R),sA=sin(a*R),cB=cos(b*R),sB=sin(b*R),cG=cos(g*R),sG=sin(g*R);
+  return{x:[cA*cG-sA*sB*sG,sA*cG+cA*sB*sG,-cB*sG],y:[-sA*cB,cA*cB,sB],z:[cA*sG+sA*sB*cG,sA*sG-cA*sB*cG,cB*cG]}};
+let boot=[],yaw=0,still=0;
+// S.off turns the gyro frame to magnetic north and follows the compass. S.bias is the Align correction on top of it.
+// S.held counts compass samples since the last Align drag: at first they retrain S.off while the picture stays put.
+function onOri(e){if(e.alpha==null)return;S.motion=true;const o=vec(e.alpha,e.beta,e.gamma);S.ori=o;
+  if(e.absolute&&e.webkitCompassHeading==null){S.off=0;return}
+  const h=e.webkitCompassHeading,acc=e.webkitCompassAccuracy;if(h==null)return;if(h<0||acc<0){S.acc=99;return}S.acc=acc;
+  // Safari's heading is magnetic, along the phone's top edge. It only agrees with the gyro frame when the phone isn't rolled sideways.
+  const top=atan2(o.y[0],o.y[1])/R;if(abs(wrap(top-yaw))>8){yaw=top;still=0}
+  if(++still<45||abs(o.x[2])>.3||hypot(o.y[0],o.y[1])<.25)return;            // and it lags a turning phone
+  let d=wrap(h-top);const read=o.z[2]>.35;
+  if(S.off==null){if(!read)return;                                          // first fix: phone tilted like you're reading it
+    boot.push(d);if(boot.length>=20){const a=boot.reduce((p,x)=>[p[0]+cos(x*R),p[1]+sin(x*R)],[0,0]);S.off=atan2(a[1],a[0])/R;boot=[];if(S.held!=null)S.bias=wrap(S.bias-S.off)}return}
+  if(o.z[2]<0&&abs(wrap(d-S.off))>90)d+=180;                                // iOS may flip the heading once the phone tips past vertical
+  const err=wrap(d-S.off);let k=clamp(err,-25,25)*(S.held==null?.0008:.0003); // slow enough to ride out a passing car, fast enough for gyro drift
+  if(S.held!=null&&S.held<1800){k=err/++S.held;S.bias=wrap(S.bias-k)}else if(read&&S.held==null)k=err*.02;
+  S.off=wrap(S.off+k)}
+const turn=(v,d)=>{const c=cos(d*R),s=sin(d*R);return[c*v[0]+s*v[1],-s*v[0]+c*v[1],v[2]]}; // clockwise about up
+function basis(){
+  if(S.motion&&S.ori){const o=S.ori,a=(screen.orientation?.angle??window.orientation??0)*R,c=cos(a),s=sin(a),d=(S.off||0)+(S.decl||0)+S.bias;
+    const mix=(p,q)=>[0,1,2].map(i=>p*o.x[i]+q*o.y[i]);return{r:turn(mix(c,-s),d),u:turn(mix(s,c),d),f:turn(o.z.map(x=>-x),d)}}
+  const a=S.look.az*R,e=S.look.alt*R;return{r:[cos(a),-sin(a),0],u:[-sin(a)*sin(e),-cos(a)*sin(e),cos(e)],f:[sin(a)*cos(e),cos(a)*cos(e),sin(e)]}}
+
+/* ---------- drawing ---------- */
+const cv=$('sky'),cx=cv.getContext('2d'),vid=$('cam');let W=0,H=0,foc=1,B=basis();
+function size(){const d=min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);focal()}
+function focal(){const vw=vid.videoWidth||1080,vh=vid.videoHeight||1920,p=vid.videoWidth||W<H?[vw,vh]:[vh,vw];foc=max(W/p[0],H/p[1])*max(vw,vh)/2/Math.tan(S.fov/2*R)}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function proj(v){const z=dot(v,B.f),n=hypot(...v);if(z<n*.08)return null;return[W/2+foc*dot(v,B.r)/z,H/2-foc*dot(v,B.u)/z]}
+const inside=(p,m=0)=>p&&p[0]>-m&&p[0]<W+m&&p[1]>-m&&p[1]<H+m;
+const COMP=['N','NE','E','SE','S','SW','W','NW'],WORD=['north','northeast','east','southeast','south','southwest','west','northwest'];
+const azOf=v=>(atan2(v[0],v[1])/R+360)%360,word=a=>WORD[round(a/45)%8];
+function line(pts,col,w,dash){cx.strokeStyle=col;cx.lineWidth=w;cx.setLineDash(dash||[]);cx.beginPath();let pen=false;for(const v of pts){const p=proj(v);if(!inside(p,600)){pen=false;continue}pen?cx.lineTo(...p):cx.moveTo(...p);pen=true}cx.stroke();cx.setLineDash([])}
+let hits=[],UI=[];
+setInterval(()=>{UI=['seg','note','dock','alignbar','sheet'].map(i=>$(i).getBoundingClientRect()).filter(b=>b.width).map(b=>[b.left,b.top,b.right,b.bottom])},300);
+function draw(){
+  B=basis();cx.clearRect(0,0,W,H);
+  if(!S.cam){cx.fillStyle='#0c0a0b';cx.fillRect(0,0,W,H)}
+  const txt=(s,x,y,c,f)=>{cx.font=f;cx.lineWidth=3.5;cx.strokeStyle='rgba(12,8,9,.75)';cx.lineJoin='round';cx.strokeText(s,x,y);cx.fillStyle=c;cx.fillText(s,x,y)};
+  const FN='-apple-system,system-ui,sans-serif';
+  if(S.motion&&S.off==null&&S.held==null){hits=[];return}               // north unknown: the prompt shows, and wrong labels would mislead
+  // ground, horizon and altitude rings
+  const ring=e=>{const a=[];for(let i=0;i<=72;i++)a.push([sin(i*5*R)*cos(e*R),cos(i*5*R)*cos(e*R),sin(e*R)]);return a};
+  line(ring(0),'rgba(255,115,82,.75)',1.5);for(const e of[30,60])line(ring(e),'rgba(246,239,233,.13)',1);
+  cx.textAlign='center';cx.textBaseline='middle';
+  COMP.forEach((c,i)=>{const p=proj([sin(i*45*R),cos(i*45*R),0]);if(inside(p))txt(c,p[0],p[1]-14,'#ff9a80',`600 ${i%2?14:18}px ${FN}`)});
+  {const p=proj([0,0,1]);if(inside(p)){cx.strokeStyle='rgba(246,239,233,.35)';cx.lineWidth=1;cx.beginPath();cx.moveTo(p[0]-6,p[1]);cx.lineTo(p[0]+6,p[1]);cx.moveTo(p[0],p[1]-6);cx.lineTo(p[0],p[1]+6);cx.stroke();txt('Straight up',p[0],p[1]+18,'rgba(246,239,233,.5)',`12px ${FN}`)}}
+  // stars, planets, Moon
+  const boxes=UI.slice(),free=(x,y,w)=>{const b=[x-4,y-10,x+w+4,y+10];if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))return false;boxes.push(b);return true};
+  const star=[];if(S.sun<-3||S.align)for(const s of refs){if(s.u[2]<0&&!S.align)continue;const p=proj(s.u);if(!inside(p,10))continue;const r=s.k==='moon'?11:max(.8,2.9-.6*s.m);cx.beginPath();cx.arc(p[0],p[1],min(r,s.k==='moon'?11:4.5),0,7);
+    if(s.k==='moon'){cx.strokeStyle='#f6efe9';cx.lineWidth=2;cx.stroke()}else{cx.fillStyle=S.align?'#f6efe9':'rgba(246,239,233,.55)';cx.fill()}if(s.n&&(s.m<1.3||S.align))star.push([s,p])}
+  // satellites
+  hits=[];const t=now(),list=[];for(const s of S.shown){const q=posAt(s,t);if(q[2]<0&&s!==S.sel)continue;const p=proj(q);if(inside(p,20))list.push([s,p,q])}
+  if(S.sel&&S.sel.trk){const a=S.sel.trk,i=a.findIndex((p,j)=>j&&p.lit!==a[0].lit);const el=(t-S.sel.trkT)/1000,cut=a.filter(p=>p.k>=el-10);
+    line(cut.filter(p=>p.lit).map(p=>p.u),'rgba(255,115,82,.9)',2);line(cut.filter(p=>!p.lit).map(p=>p.u),'rgba(246,239,233,.45)',2,[3,6]);
+    if(S.sel.end&&S.sel.end[0]==='fades'&&i>0){const p=proj(a[i].u);if(inside(p))txt('Fades out',p[0],p[1]-12,'#ffc6b5',`13px ${FN}`)}}
+  for(const [s,p,q] of list){const on=s===S.sel,bright=s.lit&&s.m<=5,r=s.lit?clamp(7.5-s.m*.85,2,9):1.8;
+    const b=proj([0,1,2].map(i=>q[i]-s.v[i]*(bright?7:4)));if(b){const g=cx.createLinearGradient(b[0],b[1],p[0],p[1]);g.addColorStop(0,'rgba(255,115,82,0)');g.addColorStop(1,s.lit?'rgba(255,115,82,.95)':'rgba(185,171,166,.6)');cx.strokeStyle=g;cx.lineWidth=bright?2.5:1.3;cx.beginPath();cx.moveTo(...b);cx.lineTo(...p);cx.stroke()}
+    cx.beginPath();cx.arc(p[0],p[1],r,0,7);cx.fillStyle=s.lit?'#ff7352':'#8f827e';cx.fill();if(bright||on){cx.beginPath();cx.arc(p[0],p[1],on?21:15,0,7);cx.strokeStyle=on?'#f6efe9':'rgba(255,115,82,.8)';cx.lineWidth=on?2.5:1.5;cx.stroke()}
+    hits.push([s,p])}
+  cx.textAlign='left';let n=0;list.sort((a,b)=>(b[0]===S.sel)-(a[0]===S.sel)||a[0].m-b[0].m);
+  for(const [s,p] of list){if(n>=14&&s!==S.sel)break;const nm=title(s),big=s.m<=5||s===S.sel;cx.font=`${big?600:400} ${big?15:12}px ${FN}`;const w=cx.measureText(nm).width;let x=p[0]+(big?22:8);if(x+w>W-6)x=p[0]-w-(big?22:8);if(free(x,p[1],w)){txt(nm,x,p[1],big?'#fff':'#cfc3be',cx.font);n++}}
+  for(const [s,p] of star){cx.font=`13px ${FN}`;const w=cx.measureText(s.n).width;if(free(p[0]+14,p[1],w))txt(s.n,p[0]+(s.k==='moon'?17:9),p[1],S.align?'#fff':'rgba(246,239,233,.85)',`13px ${FN}`)}
+  // arrow to an off-screen selection
+  if(S.sel&&S.sel.v){const q=posAt(S.sel,t),p=proj(q);if(!inside(p,-10)&&q[2]>0){const a=dot(q,B.r),b=dot(q,B.u),z=dot(q,B.f),k=hypot(a,b)||1,R0=min(W,H)*.3,x=W/2+a/k*R0,y=H*.42-b/k*R0,th=atan2(-b,a),deg=acos(clamp(z/hypot(...q),-1,1))/R;
+    cx.save();cx.translate(x,y);cx.rotate(th);cx.beginPath();cx.moveTo(20,0);cx.lineTo(-9,-13);cx.lineTo(-3,0);cx.lineTo(-9,13);cx.closePath();cx.fillStyle='#ff7352';cx.fill();cx.restore();cx.textAlign='center';txt(round(deg)+'°',x-a/k*32,y+b/k*32,'#fff',`600 16px ${FN}`)}}
+}
+
+/* ---------- names and descriptions ---------- */
+const RB=[['SL-1 ','Sputnik'],['SL-3 ','Vostok'],['SL-4 ','Soyuz'],['SL-6 ','Molniya'],['SL-8 ','Kosmos-3M'],['SL-11','Tsyklon-2'],['SL-12','Proton'],['SL-14','Tsyklon-3'],['SL-16','Zenit-2'],['SL-19','Rokot'],['SL-24','Dnepr'],['SL-26','Soyuz-2.1b'],['SL-27','Dnepr'],['CZ-','Long March '],['FALCON 9','Falcon 9'],['ARIANE','Ariane'],['DELTA','Delta'],['ATLAS','Atlas'],['TITAN','Titan'],['THOR','Thor'],['H-2A','H-IIA'],['PSLV','PSLV'],['VEGA','Vega'],['ELECTRON','Electron']];
+function title(s){if(s.ti)return s.ti;let n=s.n.trim();const c=x=>x.toLowerCase().replace(/(^|[\s(\-\/])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+  if(s.id===25544)n='Space Station';else if(s.id===48274)n='Tiangong Space Station';else if(s.id===20580)n='Hubble';
+  else if(s.kind==='rb'){const r=RB.find(r=>n.startsWith(r[0]));n=(r?(r[0]==='CZ-'?'Long March '+(n.match(/^CZ-(\w+)/)||[])[1]:r[1]):c(n.replace(/ R\/B.*/,'')))+' rocket'}
+  else if(/^(STARLINK|ONEWEB|KUIPER|COSMOS|IRIDIUM|GLOBALSTAR|QIANFAN|YAOGAN|LEMUR|FLOCK|GAOFEN|SHIYAN|JILIN|RESURS|METEOR|OKEAN|BLUEBIRD|HULIANWANG|SPACEMOBILE)/.test(n))n=c(n).replace(/^(Starlink|Oneweb|Kuiper|Bluebird)-/,'$1 ').replace('Oneweb','OneWeb').replace(/^Spacemobile-0*/,'BlueBird ').replace(/ \[dtc\]/i,'').replace(/^Hulianwang Digui/,'Guowang');
+  return s.ti=n}
+const WHAT=[[/^STARLINK.*DTC/,'A SpaceX Starlink that talks straight to ordinary cell phones. These carry a big extra antenna, which makes them brighter than regular Starlinks.'],[/^STARLINK/,'One of thousands of SpaceX satellites beaming down internet service. Fresh launches fly low in a bright line before spreading out and climbing.'],[/^ONEWEB/,'Part of the OneWeb internet network, flying higher and fainter than Starlink.'],[/^KUIPER/,'Part of Amazon’s satellite internet network.'],[/^QIANFAN|^HULIANWANG/,'Part of a large Chinese satellite internet network.'],[/^BLUEBIRD|^BLUEWALKER|^SPACEMOBILE/,'AST SpaceMobile cell-tower satellite with a huge flat antenna. Among the brightest satellites up there.'],[/^HST/,'The Hubble Space Telescope, in orbit since 1990.'],[/^IRIDIUM/,'Satellite phone and messaging network.'],[/^GLOBALSTAR/,'Satellite phone and messaging network. Globalstar carries iPhone Emergency SOS.'],[/^COSMOS/,'A Russian (or Soviet) government satellite. “Cosmos” is a catch-all name, often for military ones.'],[/^USA /,'A U.S. government satellite, mission usually undisclosed.'],[/^YAOGAN|^GAOFEN|^JILIN|^SHIYAN/,'A Chinese Earth-observation or test satellite.'],[/^NOAA|^METEOR|^FENGYUN|^METOP|^SUOMI|^JPSS/,'A weather satellite in polar orbit.'],[/^FLOCK|^SKYSAT|^LEMUR|^PELICAN/,'A small commercial satellite that photographs or monitors Earth.'],[/^LANDSAT|^TERRA|^AQUA|^AURA|^SENTINEL|^ENVISAT/,'An Earth-science satellite.'],[/^AJISAI|^LAGEOS|^STARLETTE/,'A passive ball of mirrors, used to measure Earth by laser.']];
+const what=s=>s.id===25544?'The International Space Station: about the size of a football field, with a crew on board. Usually the brightest thing crossing the sky.':s.id===48274?'China’s space station, with a crew on board.':s.kind==='rb'?'A spent rocket stage left in orbit after its launch. Big, shiny and often tumbling, so it may slowly blink or flash.':(WHAT.find(w=>w[0].test(s.n))||[0,'A satellite in low Earth orbit.'])[1];
+const OWN={US:'United States',CIS:'Russia / former USSR',PRC:'China',UK:'United Kingdom',FR:'France',JPN:'Japan',IND:'India',ESA:'European Space Agency',IT:'Italy',GER:'Germany',SKOR:'South Korea',GLOB:'Globalstar',CA:'Canada',SPN:'Spain',ORB:'Orbcomm',TURK:'Turkey',AUS:'Australia',ROC:'Taiwan',ARGN:'Argentina',FIN:'Finland',NOR:'Norway',GREC:'Greece',UAE:'United Arab Emirates',BRAZ:'Brazil',ISRA:'Israel',INDO:'Indonesia',SAUD:'Saudi Arabia',SING:'Singapore',IRAN:'Iran',POL:'Poland',POR:'Portugal',EGYP:'Egypt',SWED:'Sweden',NETH:'Netherlands',EUME:'EUMETSAT',MALA:'Malaysia',LUXE:'Luxembourg',ISS:'International',CHBZ:'China / Brazil',NKOR:'North Korea',DEN:'Denmark',BEL:'Belgium',PAKI:'Pakistan',SWTZ:'Switzerland',UKR:'Ukraine',ALG:'Algeria',RWA:'Rwanda',CZCH:'Czechia',BUL:'Bulgaria',CHLE:'Chile',THAI:'Thailand',ASRA:'Austria',KAZ:'Kazakhstan',MA:'Morocco',HUN:'Hungary',SAFR:'South Africa',NIG:'Nigeria',BELA:'Belarus',VENZ:'Venezuela',ECU:'Ecuador',VTNM:'Vietnam',PERU:'Peru',AZER:'Azerbaijan',SVN:'Slovenia',LTU:'Lithuania',KWT:'Kuwait',SVK:'Slovakia',MEX:'Mexico',COL:'Colombia',EST:'Estonia',NZ:'New Zealand',O3B:'O3b (SES)',TBD:'Not yet assigned'};
+const SITE={AFETR:'Cape Canaveral, Florida',KSC:'Kennedy Space Center, Florida',AFWTR:'Vandenberg, California',PLMSC:'Plesetsk, Russia',TYMSC:'Baikonur, Kazakhstan',FRGUI:'Kourou, French Guiana',JSC:'Jiuquan, China',TAISC:'Taiyuan, China',XICLF:'Xichang, China',VOSTO:'Vostochny, Russia',WSC:'Wenchang, China',SRILR:'Sriharikota, India',RLLB:'Mahia, New Zealand',TANSC:'Tanegashima, Japan',WLPIS:'Wallops Island, Virginia',DLS:'Dombarovsky, Russia',STARB:'Starbase, Texas'};
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const bright=s=>!s.lit?'In shadow, invisible':s.m<-1?'Brilliant':s.m<1.5?'Very bright':s.m<3.2?'Bright':s.m<4.6?'Faint but visible':s.m<6?'Dark skies only':'Too faint to see';
+const mi=k=>round(k*.621371).toLocaleString('en-US')+' mi',mmss=k=>k<60?max(0,round(k))+' sec':floor(k/60)+' min'+(k%60>=1?' '+round(k%60)+' sec':'');
+
+/* ---------- panels ---------- */
+const sh=$('sheet'),head=(t,s)=>`<header><h2>${esc(t)}</h2><button class="x" data-close aria-label="Close">×</button></header>${s?`<p class="sub">${esc(s)}</p>`:''}`;
+function open(html){sh.innerHTML=html;sh.hidden=false;sh.scrollTop=0;$('dock').hidden=true}
+function close(){sh.hidden=true;S.sel=null;S.panel=null;$('dock').hidden=S.align}
+function pick(s){S.sel=s;S.panel='card';track(s);card()}
+function card(){const s=S.sel,c=S.meta?.get(s.id),d=c&&c[6]?new Date(c[6]+'T12:00Z').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):s.intl.slice(0,4);
+  const st=c&&s.kind!=='rb'?({'+':'Working','P':'Partly working','B':'Standby','S':'Spare','X':'Extended mission','-':'Dead','D':'Decayed'}[c[4]]||'Unknown'):null;
+  const top=sh.scrollTop;open(head(title(s),`Catalog name ${s.n} · NORAD ${s.id}`)+`<p class="what">${esc(what(s))}</p><p class="next" id="vEnd"></p><dl>
+<div><dt>Look</dt><dd id="vDir"></dd></div><div><dt>Brightness (estimate)</dt><dd id="vMag"></dd></div><div><dt>Distance from you</dt><dd id="vDist"></dd></div><div><dt>Height above Earth</dt><dd id="vAlt"></dd></div><div><dt>Speed</dt><dd id="vSp"></dd></div><div><dt>One orbit</dt><dd>${round(s.per)} min</dd></div>
+<div><dt>Launched</dt><dd>${esc(d)}</dd></div><div><dt>Owner</dt><dd>${esc(c?(OWN[c[5]]||c[5]):'…')}</dd></div>${c&&SITE[c[7]]?`<div><dt>Launch site</dt><dd>${esc(SITE[c[7]])}</dd></div>`:''}${st?`<div><dt>Status</dt><dd>${st}</dd></div>`:''}</dl><a href="https://www.n2yo.com/satellite/?s=${s.id}" target="_blank" rel="noopener">More on N2YO</a>`);sh.scrollTop=top;live()}
+function live(){const s=S.sel;if(!s||S.panel!=='card'||!$('vDir')||!s.v)return;const p=posAt(s,now()),t=(now()-s.trkT)/1000;if(t>30||s.end&&t>=s.end[1]+1)track(s);
+  const left=s.end?s.end[1]-(now()-s.trkT)/1000:0,e=s.end&&s.end[0];$('vDir').textContent=s.el<0?'Below the horizon':`${word(azOf(p))}, ${round(s.el)}° up`.replace(/^./,c=>c.toUpperCase());
+  $('vMag').textContent=bright(s)+(s.lit&&s.el>0?` (mag ${s.m.toFixed(1)})`:'');$('vDist').textContent=mi(s.d);$('vAlt').textContent=mi(s.alt);$('vSp').textContent=round(s.sp*2236.94/100)*100>0?(round(s.sp*22.3694)*100).toLocaleString('en-US')+' mph':'';
+  const soonT=s.next&&s.next.t>now()&&s.el<10&&s.next;if(soonT)$('vMag').textContent=`About mag ${soonT.m.toFixed(1)} at its best`;
+  $('vEnd').textContent=soonT?`Not up yet. Look ${word(soonT.az)} at ${clock(soonT.t)}.`:s.el<0?'Below the horizon.':e==='fades'?`Fades into Earth’s shadow in ${mmss(left)}.`:e==='lights'?`In Earth’s shadow. Sunlight hits it in ${mmss(left)}.`:e==='sets'?(s.lit?`Drops below the horizon in ${mmss(left)}.`:`In Earth’s shadow, so you can’t see it. Sets in ${mmss(left)}.`):'Up for more than 20 minutes.'}
+const item=(s,a,b,c)=>`<button class="li" data-id="${s.id}"><span><b>${esc(title(s))}</b><i>${esc(a)}</i></span><em>${esc(b)}<br>${esc(c)}</em></button>`;
+function listPanel(){S.panel='list';const e=(S.eye||[]).slice(0,12);open(head('In the sky now',S.age!=null?`${S.up.length} overhead · orbit data ${S.age<1?round(S.age*24)+' hours':S.age.toFixed(1)+' days'} old`:'')+
+  (e.length?e.map(s=>item(s,`${bright(s)}, mag ${s.m.toFixed(1)}`,word(azOf(s.q)),round(s.el)+'° up')).join(''):'<p class="what">Nothing bright enough to see by eye right now.</p>')+
+  `<h3>Coming up, next 90 minutes</h3><div id="soon"><p class="sub">Working it out…</p></div><h3>Location</h3><p class="sub">${S.obs?`${S.obs.la.toFixed(4)}, ${S.obs.lo.toFixed(4)} (${S.obs.src})`:'Not set'}</p>${locForm()}
+  <h3>Marker spread</h3><p class="sub">Only if markers near the screen edges miss while the center is right.</p><input type="range" id="fov" min="50" max="85" step="1" value="${S.fov}" aria-label="Camera field of view">`);soon()}
+const locForm=()=>`<form class="f" id="loc"><label>Latitude<input type="text" id="la" inputmode="text" value="${S.obs?S.obs.la.toFixed(4):''}" placeholder="40.7"></label><label>Longitude<input type="text" id="lo" inputmode="text" value="${S.obs?S.obs.lo.toFixed(4):''}" placeholder="-74.0"></label></form><div class="row"><button id="locSet">Use this location</button></div>`;
+async function soon(){const t0=now(),out=[];let tm=performance.now();const C=S.sats.filter(s=>s.std<=5.7&&!(s.docked>t0-3e3)),st=[];for(let k=0;k<=180;k++){const t=t0+k*3e4;st.push([t,gmst(t),sunVec(t)])}
+  const sunAlt=st.map(x=>asin(enu(...spin(x[2],x[1]))[2])/R);
+  for(const s of C){if(S.panel!=='list')return;let best=null,first=null;for(let k=0;k<st.length;k++){const r=state(s,...st[k]);if(!r)break;if(r.el<-45){k+=9;continue}
+      if(r.el>10&&r.m<3.5&&sunAlt[k]<-4){if(!first)first={t:st[k][0],k,az:azOf(r.q)};if(!best||r.m<best.m)best={m:r.m,el:r.el,az:azOf(r.q)}}else if(first)break}
+    if(first&&first.k>0&&best){out.push({s,first,best});s.next={t:first.t,az:first.az,m:best.m}}if(performance.now()-tm>14){await new Promise(r=>setTimeout(r));tm=performance.now()}}
+  const box=$('soon');if(!box)return;const near=new Set(),L=out.sort((a,b)=>a.first.t-b.first.t).filter(o=>{const k=o.s.intl.slice(0,8)+(/^STARLINK/.test(o.s.n)?'':round(o.first.t/6e4));return[25544,48274].includes(o.s.id)||!near.has(k)&&near.add(k)}).sort((a,b)=>a.best.m-b.best.m).slice(0,12).sort((a,b)=>a.first.t-b.first.t);
+  box.innerHTML=L.length?L.map(o=>item(o.s,`Starts ${word(o.first.az)}, peaks ${round(o.best.el)}° up in the ${word(o.best.az)}`,clock(o.first.t),'mag '+o.best.m.toFixed(1))).join(''):'<p class="sub">No bright passes in the next 90 minutes.</p>'}
+sh.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('close' in b.dataset)close();else if(b.dataset.id){const s=S.sats.find(s=>s.id==b.dataset.id),t=now();Object.assign(s,state(s,t,gmst(t),sunVec(t),true),{t0:t});found.add(s);pick(s)}
+  else if(b.id==='locSet'){const p=i=>parseFloat($(i).value.replace('−','-')),a=p('la'),o=p('lo');if(abs(a)<=90&&abs(o)<=180){setObs(a,o,0,'typed in');S.typed=true;store.set('loc',[a,o,0]);refs=[];scanT=-1e5;close()}else $('la').focus()}});
+sh.addEventListener('submit',e=>e.preventDefault());
+sh.addEventListener('input',e=>{if(e.target.id==='fov'){S.fov=+e.target.value;store.set('fov',S.fov);focal()}});
+
+/* ---------- on-screen status ---------- */
+function hudText(){const n=S.eye||[],b=$('now').children,top=n[0],dark=S.sun<-4;
+  if(!S.ready){b[0].textContent='Loading satellites';b[1].textContent=S.err||`${S.sats.length.toLocaleString('en-US')} so far`}
+  else if(!dark){b[0].textContent='Sky is too bright';b[1].textContent='Best 1 to 2 hours after sunset or before dawn'}
+  else{b[0].textContent=n.length?`${n.length} visible now`:'None bright enough now';b[1].textContent=top?`${title(top)}, ${word(azOf(top.q))}, ${round(top.el)}° up`:'Tap to see what’s coming up'}
+  const x=$('note');let m='';if(S.err)m=S.err;else if(!S.obs)m='Finding your location…';else if(S.motion&&S.off==null&&S.held==null)m='Hold the phone upright and tilted back, like you’re reading it, to set the compass.';
+  else if(!S.motion)m='Drag to look around. Motion sensors are off.';else if(S.acc>25)m='Compass is weak here. Move away from metal and wave the phone in a figure 8, or tap Align.';else if(S.noGps&&S.obs.src==='last known')m='No GPS. Using your last known location.';else if(S.age>4)m=`Orbit data is ${round(S.age)} days old, so markers may be off.`;
+  if(S.align)m='';if(x.textContent!==m)x.textContent=m;x.hidden=!m}
+
+/* ---------- sensors ---------- */
+let stream=null;
+async function camera(on){if(on){try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});vid.srcObject=stream;vid.hidden=false;await vid.play().catch(()=>{});S.cam=true}catch{S.cam=false}}
+  else{stream?.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null;vid.hidden=true;S.cam=false}
+  $('bCam').setAttribute('aria-pressed',S.cam);focal()}
+vid.addEventListener('resize',focal);vid.addEventListener('loadedmetadata',focal);
+function locate(){const saved=store.get('loc');if(Q.get('lat'))return setObs(+Q.get('lat'),+Q.get('lon'),0,'preview');if(saved)setObs(...saved,'last known');
+  const fail=()=>{S.noGps=true;if(!S.obs){S.panel='list';open(head('Where are you?','Location is off for this page. Turn it on in Settings, or type it in. Your town is close enough.')+locForm())}};
+  if(!navigator.geolocation)return fail();
+  navigator.geolocation.watchPosition(p=>{S.noGps=false;if(S.typed)return;const c=p.coords;setObs(c.latitude,c.longitude,c.altitude||0,`GPS, within ${round(c.accuracy*3.281)} ft`);store.set('loc',[c.latitude,c.longitude,c.altitude||0])},fail,{enableHighAccuracy:true,maximumAge:3e4,timeout:2e4})}
+const wake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+$('go').onclick=async()=>{
+  const D=window.DeviceOrientationEvent;                                  // must be the first thing after the tap on iPhone
+  let ok='granted';if(D&&D.requestPermission)try{ok=await D.requestPermission()}catch{ok='denied'}
+  if(ok==='granted'){addEventListener('ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation',onOri)}
+  $('start').hidden=true;artOn=false;$('hud').hidden=false;size();locate();wake();camera(true);
+  setInterval(refresh,1000);setInterval(tick,60);loop()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden||$('hud').hidden)return;wake();S.off=S.held=null;S.bias=0;S.motion=false;boot=[];still=0;if(S.cam&&!stream?.active)camera(true)});
+function loop(){requestAnimationFrame(loop);if(!document.hidden)draw()}
+addEventListener('resize',()=>{size();art()});
+
+/* ---------- touch ---------- */
+const ray=(x,y)=>{const a=(x-W/2)/foc,b=(H/2-y)/foc;return[0,1,2].map(i=>B.f[i]+a*B.r[i]+b*B.u[i])};let P=null;
+cv.addEventListener('pointerdown',e=>{P={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,far:false};try{cv.setPointerCapture(e.pointerId)}catch{}});
+cv.addEventListener('pointermove',e=>{if(!P)return;if(hypot(e.clientX-P.sx,e.clientY-P.sy)>10)P.far=true;if(!P.far)return;
+  if(S.align&&S.motion){S.bias+=clamp(wrap(azOf(ray(P.x,P.y))-azOf(ray(e.clientX,e.clientY))),-12,12);S.held=0}
+  else if(!S.motion){S.look.az=(S.look.az-(e.clientX-P.x)/foc/R/max(.3,cos(S.look.alt*R))+360)%360;S.look.alt=clamp(S.look.alt+(e.clientY-P.y)/foc/R,-20,89)}
+  P.x=e.clientX;P.y=e.clientY});
+cv.addEventListener('pointerup',e=>{const p=P;P=null;if(!p||p.far||S.align)return;let best=null,bd=46;for(const [s,q] of hits){const d=hypot(q[0]-e.clientX,q[1]-e.clientY)-(s.m<=5?8:0);if(d<bd){bd=d;best=s}}best?pick(best):close()});
+$('now').onclick=()=>S.ready?listPanel():0;
+$('bCam').onclick=()=>camera(!S.cam);
+$('bAlign').onclick=()=>{S.align=true;$('alignbar').hidden=false;$('dock').hidden=true;hudText()};
+$('aDone').onclick=()=>{S.align=false;$('alignbar').hidden=true;$('dock').hidden=false};$('aReset').onclick=()=>{S.bias=0;S.held=null};
+const segs=()=>{for(const b of $('seg').children)b.setAttribute('aria-pressed',b.dataset.m===S.mode)};
+$('seg').onclick=e=>{const m=e.target.dataset.m;if(m){S.mode=m;store.set('mode',m);segs();refresh()}};segs();
+
+/* ---------- start screen picture: a long exposure with one satellite crossing ---------- */
+let artOn=true;function art(){if(!artOn)return;const c=$('art'),d=min(2,devicePixelRatio||1),w=innerWidth,h=innerHeight,g=c.getContext('2d');c.width=w*d;c.height=h*d;g.scale(d,d);
+  let k=7;const rnd=()=>(k=(k*16807)%2147483647)/2147483647,px=w*.72,py=h*.3;g.lineCap='round';
+  for(let i=0;i<150;i++){const r=10+rnd()*hypot(w,h)*.85,a=rnd()*7,b=rnd();g.strokeStyle=`rgba(${b>.8?'255,196,170':b>.5?'246,239,233':'200,190,205'},${.12+rnd()*.5})`;g.lineWidth=.6+rnd()*1.3;g.beginPath();g.arc(px,py,r,a,a+.5);g.stroke()}
+  const f=g.createLinearGradient(0,h*.36,0,h*.72);f.addColorStop(0,'rgba(12,10,11,0)');f.addColorStop(1,'#0c0a0b');g.fillStyle=f;g.fillRect(0,0,w,h);
+  const l=g.createLinearGradient(-10,h*.47,w*.8,h*.12);l.addColorStop(0,'rgba(255,115,82,0)');l.addColorStop(1,'#ff7352');g.strokeStyle=l;g.lineWidth=3.5;g.beginPath();g.moveTo(-10,h*.47);g.quadraticCurveTo(w*.38,h*.2,w*.8,h*.12);g.stroke();
+  g.fillStyle='#fff';g.beginPath();g.arc(w*.8,h*.12,4.5,0,7);g.fill()}
+art();load().then(()=>{if(S.err)$('msg').textContent=S.err;loadMeta()});
+window.flyover={S,setObs,state,gmst,sunVec,moonVec,refs:()=>refs,doRefs,onOri,basis,azOf,vec,refresh};
+}
+if('serviceWorker'in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch{}});   // opens without signal; the app works the same if this fails
+</script></body></html>
