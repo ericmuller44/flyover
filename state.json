@@ -1,0 +1,11 @@
+{
+ "celestrakClaimed": "2027-01-02T16:36:52.043Z",
+ "refreshed": "2027-01-02T16:36:53.865Z",
+ "sources": [
+  "celestrak:active",
+  "celestrak:visual",
+  "mirror"
+ ],
+ "satellites": 19116,
+ "medianEpoch": "2027-01-02T05:37:06.274Z"
+}
